@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY agents/godelclaw/run_task.sh agents/godelclaw/first_message.txt /opt/envtraverse/
+RUN chmod -R a+rX /opt/envtraverse
 
 ARG USER_ID=1000
 ARG GROUP_ID=1000
