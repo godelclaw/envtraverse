@@ -24,7 +24,9 @@ CODEX_CHATGPT = "codex_chatgpt_accounts"
 OPENCODE_CHATGPT = "opencode_chatgpt_accounts"
 FREEHAND_CHATGPT = "freehand_chatgpt_accounts"
 CODEX_API_KEY = "codex_openai_api_key"
-BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, FREEHAND_CHATGPT, CODEX_API_KEY})
+GODELCLAW = "godelclaw_api_key"
+API_KEY_BACKENDS = frozenset({CODEX_API_KEY, GODELCLAW})
+BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, FREEHAND_CHATGPT, *API_KEY_BACKENDS})
 CHECK_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_account.sh"
 CLEAN_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "clean_account.sh"
 CHECK_CODEX_API_KEY_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_codex_with_api_key.sh"
@@ -249,9 +251,10 @@ class RunBackend:
         self.account_locks: dict[str, int] = {}
 
     def validate(self) -> None:
-        family = next((name for name in ("opencode", "freehand")
-                       if self.config.agent.startswith(name + "_")), "codex")
-        expected = {OPENCODE_CHATGPT: "opencode", FREEHAND_CHATGPT: "freehand"}.get(self.config.backend, "codex")
+        family = next((name for name in ("opencode", "freehand", "godelclaw")
+                       if self.config.agent == name or self.config.agent.startswith(name + "_")), "codex")
+        expected = {OPENCODE_CHATGPT: "opencode", FREEHAND_CHATGPT: "freehand",
+                    GODELCLAW: "godelclaw"}.get(self.config.backend, "codex")
         if family != expected:
             raise RuntimeError(f"agent {self.config.agent} is incompatible with backend {self.config.backend}")
         if self.account_kind is not None:
@@ -434,10 +437,41 @@ class CodexAPIKeyBackend(RunBackend):
         return dict(os.environ, CODEX_API_KEY=os.environ["OPENAI_API_KEY"])
 
 
+class GodelclawAPIKeyBackend(CodexAPIKeyBackend):
+    """Godelclaw, with the key of its model's provider taken from the environment."""
+
+    def validate(self) -> None:
+        super().validate()
+        if self.provider not in ("kimi", "deepseek", "openai", "anthropic"):
+            raise RuntimeError("model must start with kimi:, deepseek:, openai: or claude-")
+
+    @property
+    def provider(self) -> str:
+        model = str(self.config.agent_parameters.get("model"))
+        return "anthropic" if model.startswith("claude-") else model.partition(":")[0]
+
+    @property
+    def key_name(self) -> str:
+        return f"{self.provider.upper()}_API_KEY"
+
+    def authorize(self) -> None:
+        if not os.environ.get(self.key_name):
+            raise RuntimeError(f"{self.key_name} is not set in the environment")
+
+    def preflight(self, image: str) -> None:
+        pass
+
+    def authentication_args(self, slot: str) -> list[str]:
+        return ["-e", self.key_name]
+
+    def process_environment(self) -> dict[str, str]:
+        return dict(os.environ)
+
+
 def create_backend(config: RunConfig) -> RunBackend:
     backend = {CODEX_CHATGPT: CodexChatGPTBackend, OPENCODE_CHATGPT: OpenCodeChatGPTBackend,
-               FREEHAND_CHATGPT: FreeHandChatGPTBackend,
-               CODEX_API_KEY: CodexAPIKeyBackend}[config.backend](config)
+               FREEHAND_CHATGPT: FreeHandChatGPTBackend, CODEX_API_KEY: CodexAPIKeyBackend,
+               GODELCLAW: GodelclawAPIKeyBackend}[config.backend](config)
     return backend
 
 

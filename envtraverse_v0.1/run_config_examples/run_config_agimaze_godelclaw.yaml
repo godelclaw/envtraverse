@@ -1,0 +1,8 @@
+backend: godelclaw_api_key
+agent: godelclaw
+agent_parameters:
+  model: kimi:k3.1-pro
+  reasoning_effort: max
+  context_window_tokens: 256000
+environment: agimaze_single
+games: [EXTENDED/grenades/STAGE-08-7x7/0005.json]

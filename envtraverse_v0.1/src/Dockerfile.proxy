@@ -7,7 +7,7 @@ RUN apk add --no-cache squid \
 RUN printf '%s\n' \
     'http_port 3128' \
     '' \
-    'acl allowed_host dstdomain .chatgpt.com .openai.com' \
+    'acl allowed_host dstdomain .chatgpt.com .openai.com .kimi.ai .deepseek.com .anthropic.com' \
     'acl allowed_port port 443' \
     'acl connect_method method CONNECT' \
     '' \

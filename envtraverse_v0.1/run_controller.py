@@ -84,7 +84,7 @@ def normalize_run_config(loaded: dict[str, object], *, backend: str, path: Path)
 
 
 def parse_accounts(config: dict[str, object], backend: str, path: Path) -> list[str]:
-    if backend == backends.CODEX_API_KEY:
+    if backend in backends.API_KEY_BACKENDS:
         return []
     return rf.parse_string_list(config, "accounts", path)
 
@@ -95,8 +95,8 @@ def parse_run_config(path: Path, *, paths: rf.RunPaths | None = None) -> RunConf
     backend = select_backend(loaded)
     loaded = normalize_run_config(loaded, backend=backend, path=path)
     paths = replace(paths, backend=backend)
-    if backend != backends.CODEX_API_KEY and "max_parallel_games" in loaded:
-        raise RuntimeError("max_parallel_games is only valid for backend codex_openai_api_key")
+    if backend not in backends.API_KEY_BACKENDS and "max_parallel_games" in loaded:
+        raise RuntimeError("max_parallel_games is only valid for API-key backends")
     parallelism = loaded.get("max_parallel_games", "all")
     if parallelism != "all" and (type(parallelism) is not int or parallelism <= 0):
         raise RuntimeError("max_parallel_games must be 'all' or a positive integer")
@@ -157,7 +157,7 @@ def start_agent(slot: str, game_alias: str, real_game: str, container_name: str,
     if backend.log_command:
         rf.LOGGER.info("agent command game=%s alias=%s slot=%s command=%s", real_game, game_alias, slot, command)
     else:
-        rf.LOGGER.info("agent command game=%s alias=%s uses CODEX_API_KEY; command not logged", real_game, game_alias)
+        rf.LOGGER.info("agent command game=%s alias=%s uses an API key; command not logged", real_game, game_alias)
     check_cancelled()
     process = subprocess.Popen(command, cwd=rf.ROOT, stdin=subprocess.DEVNULL,
                                env=backend.process_environment())

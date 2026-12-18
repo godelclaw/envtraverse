@@ -65,7 +65,10 @@ class AgentParameterMigrationTest(unittest.TestCase):
             "games": ["counter"],
             "agent_parameters": {"model": "gpt-5.6-sol", "reasoning_effort": "max"},
         }
-        if backend != rb.CODEX_API_KEY:
+        if backend == rb.GODELCLAW:
+            settings["agent"] = "godelclaw"
+            settings["agent_parameters"]["model"] = "openai:gpt-5.6-sol"
+        if backend not in rb.API_KEY_BACKENDS:
             settings["accounts"] = ["test_account"]
         return settings
 

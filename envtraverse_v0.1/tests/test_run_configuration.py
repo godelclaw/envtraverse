@@ -180,9 +180,10 @@ class RunConfigurationTest(unittest.TestCase):
             with self.subTest(backend=backend):
                 self.write_config(
                     backend=backend,
-                    agent={rb.OPENCODE_CHATGPT: "opencode_agent_v1",
+                    agent={rb.OPENCODE_CHATGPT: "opencode_agent_v1", rb.GODELCLAW: "godelclaw",
                            rb.FREEHAND_CHATGPT: "freehand_agent_v1_08_wstop3"}.get(backend, "agent_v1"),
-                    agent_parameters={"model": "test-model", "reasoning_effort": "medium"},
+                    agent_parameters={"model": "kimi:test-model" if backend == rb.GODELCLAW else "test-model",
+                                      "reasoning_effort": "medium"},
                     server_inactivity_timeout_seconds=1800, server_terminal_grace_seconds=600,
                 )
                 config = accounts_controller.parse_run_config(self.config_path, paths=self.paths)

@@ -1,0 +1,13 @@
+Before doing anything else, read `/observations/environment_description.md`. It describes the environment and the goal you must accomplish. Your task is to accomplish that goal.
+
+You interact with the environment through `/client/client.py`. Send an action as JSON:
+
+```bash
+python3 /client/client.py move '<action-json>'
+```
+
+The resulting observation is written to `/observations/`. Do not edit or delete files there.
+
+Your workspace is `/task/workspace`. Use it however you find most effective: you may write scripts, notes and tools there.
+
+Keep working until the environment reports that it is finished.
