@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+scratch=$(mktemp -d)
+trap 'rm -f -- "$scratch/out" "$scratch/err"; rmdir -- "$scratch"' EXIT
+export ENVTRAVERSE_INLINE_OBSERVATIONS=1
+"$CETTA_BIN" --no-results --quiet --lang petta --profile extended --import-mode ancestor-walk \
+    /opt/envtraverse/advance.metta "$scratch" "$@"

@@ -1,0 +1,11 @@
+backend: godelclaw_api_key
+agent: godelclaw
+agent_parameters:
+  model: kimi:k3.1-pro
+  reasoning_effort: high
+  mode: default
+  max_calls: 60
+  timeout_seconds: 1200
+  context_window_tokens: 256000
+environment: agimaze_single
+games: [TRAINING/S0-keys/STAGE-01/0000.json]

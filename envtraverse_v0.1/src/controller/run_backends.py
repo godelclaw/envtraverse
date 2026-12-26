@@ -23,7 +23,9 @@ if TYPE_CHECKING:
 CODEX_CHATGPT = "codex_chatgpt_accounts"
 OPENCODE_CHATGPT = "opencode_chatgpt_accounts"
 CODEX_API_KEY = "codex_openai_api_key"
-BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, CODEX_API_KEY})
+GODELCLAW = "godelclaw_api_key"
+API_KEY_BACKENDS = frozenset({CODEX_API_KEY, GODELCLAW})
+BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, *API_KEY_BACKENDS})
 CHECK_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_account.sh"
 CLEAN_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "clean_account.sh"
 CHECK_CODEX_API_KEY_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_codex_with_api_key.sh"
@@ -246,8 +248,10 @@ class RunBackend:
         self.account_locks: dict[str, int] = {}
 
     def validate(self) -> None:
-        is_opencode = self.config.agent.startswith("opencode_")
-        if is_opencode != (self.config.backend == OPENCODE_CHATGPT):
+        family = next((name for name in ("opencode", "godelclaw")
+                       if self.config.agent == name or self.config.agent.startswith(name + "_")), "codex")
+        expected = {OPENCODE_CHATGPT: "opencode", GODELCLAW: "godelclaw"}.get(self.config.backend, "codex")
+        if family != expected:
             raise RuntimeError(f"agent {self.config.agent} is incompatible with backend {self.config.backend}")
         if self.account_kind is not None:
             accounts = self.config.accounts
@@ -364,33 +368,62 @@ class OpenCodeChatGPTBackend(RunBackend):
         rf.log_info("saved OpenCode usage for game %s: %s", game.game, output)
 
 
-class CodexAPIKeyBackend(RunBackend):
+class APIKeyBackend(RunBackend):
     log_command = False
-
-    def authorize(self) -> None:
-        confirm_api_key_run()
-        if not os.environ.get("OPENAI_API_KEY"):
-            raise RuntimeError("OPENAI_API_KEY is not set in the environment")
+    key_name: str
 
     def slots(self, game_count: int) -> list[str]:
         limit = self.config.max_parallel_games
         count = game_count if limit == "all" else min(game_count, limit)
         return [f"api-worker-{index}" for index in range(count)]
 
-    def preflight(self, image: str) -> None:
-        verify_codex_api_key()
-
     def authentication_args(self, slot: str) -> list[str]:
         # Docker inherits the value from its environment, keeping it out of argv.
-        return ["-e", "CODEX_API_KEY"]
+        return ["-e", self.key_name]
+
+
+class CodexAPIKeyBackend(APIKeyBackend):
+    key_name = "CODEX_API_KEY"
+
+    def authorize(self) -> None:
+        confirm_api_key_run()
+        if not os.environ.get("OPENAI_API_KEY"):
+            raise RuntimeError("OPENAI_API_KEY is not set in the environment")
+
+    def preflight(self, image: str) -> None:
+        verify_codex_api_key()
 
     def process_environment(self) -> dict[str, str]:
         return dict(os.environ, CODEX_API_KEY=os.environ["OPENAI_API_KEY"])
 
 
+class GodelclawAPIKeyBackend(APIKeyBackend):
+    def validate(self) -> None:
+        super().validate()
+        if not self.key_name:
+            raise RuntimeError("model needs a name after kimi:, deepseek:, openai: or claude-")
+
+    @property
+    def key_name(self) -> str:
+        model = self.config.agent_parameters.get("model")
+        for prefix, key in (("kimi:", "KIMI_API_KEY"), ("deepseek:", "DEEPSEEK_API_KEY"),
+                            ("openai:", "OPENAI_API_KEY"), ("claude-", "ANTHROPIC_API_KEY")):
+            if isinstance(model, str) and model.startswith(prefix) and model[len(prefix):].strip():
+                return key
+        return ""
+
+    def authorize(self) -> None:
+        if not os.environ.get(self.key_name):
+            raise RuntimeError(f"{self.key_name} is not set in the environment")
+
+    def preflight(self, image: str) -> None:
+        pass
+
+
 def create_backend(config: RunConfig) -> RunBackend:
     backend = {CODEX_CHATGPT: CodexChatGPTBackend, OPENCODE_CHATGPT: OpenCodeChatGPTBackend,
-               CODEX_API_KEY: CodexAPIKeyBackend}[config.backend](config)
+               CODEX_API_KEY: CodexAPIKeyBackend,
+               GODELCLAW: GodelclawAPIKeyBackend}[config.backend](config)
     return backend
 
 

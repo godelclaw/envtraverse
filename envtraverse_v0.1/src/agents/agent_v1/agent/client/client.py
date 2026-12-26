@@ -183,14 +183,14 @@ def client_lock():
 
 def print_step_summary(response: dict[str, Any], created_paths: list[Path]) -> None:
     print(f"step: {response['step']['step_index']}")
-    print_artifact_paths(created_paths)
+    print_artifact_paths(created_paths, terminal=bool(response["session"].get("terminal")))
 
 
 def print_move_summary(response: dict[str, Any], saved_artifacts: SavedResponseArtifacts) -> None:
     if saved_artifacts.action_path is not None:
         print(f"saved action: {saved_artifacts.action_path}")
     print(f"advanced to step: {response['step']['step_index']}")
-    print_artifact_paths(saved_artifacts.step_paths)
+    print_artifact_paths(saved_artifacts.step_paths, terminal=bool(response["session"].get("terminal")))
 
 
 def print_recovery_summary(response: dict[str, Any], saved_artifacts: SavedResponseArtifacts) -> None:
@@ -200,7 +200,7 @@ def print_recovery_summary(response: dict[str, Any], saved_artifacts: SavedRespo
     print_artifact_paths(saved_artifacts.step_paths)
 
 
-def print_artifact_paths(paths: list[Path]) -> None:
+def print_artifact_paths(paths: list[Path], *, terminal: bool | None = None) -> None:
     grouped_paths: dict[Path, list[str]] = {}
     for path in paths:
         grouped_paths.setdefault(path.parent, []).append(path.name)
@@ -209,6 +209,23 @@ def print_artifact_paths(paths: list[Path]) -> None:
         print("files:")
         for file_name in file_names:
             print(f"  {file_name}")
+    if terminal is not None and os.environ.get("ENVTRAVERSE_INLINE_OBSERVATIONS") == "1":
+        # The complete files remain available even when a preview is omitted.
+        remaining = 4096
+        preview = {}
+        for path in paths:
+            try:
+                with path.open("rb") as stream:
+                    data = stream.read(remaining + 1)
+                if len(data) > remaining:
+                    continue
+                text = data.decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if text and all(c.isprintable() or c in "\n\r\t" for c in text):
+                preview[path.name] = text
+                remaining -= len(data)
+        print(json.dumps({"terminal": terminal, "text": preview}, ensure_ascii=False))
 
 
 def session_token_from_state(state: dict[str, Any], *, allow_missing: bool = False) -> str | None:
@@ -372,7 +389,7 @@ def status_command() -> None:
         )
         print_recovery_summary(repair_response, repaired_artifacts)
     print(f"step: {step_index}")
-    print_artifact_paths(paths)
+    print_artifact_paths(paths, terminal=bool(state["terminal"]))
 
 
 def environment_description_command() -> None:

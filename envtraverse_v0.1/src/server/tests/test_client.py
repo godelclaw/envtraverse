@@ -122,6 +122,25 @@ class ClientIntegrationTest(unittest.TestCase):
         self.assertIn(f"path: {client.OBSERVATIONS_DIR}", self.output.getvalue())
         self.assertIn(f"environment description: {client.ENVIRONMENT_DESCRIPTION_PATH}", self.output.getvalue())
 
+    def test_inline_observations_keep_the_artifacts(self) -> None:
+        client.start_command("game1")
+        self.assertNotIn("日本語", self.output.getvalue())
+        with patch.dict(os.environ, {"ENVTRAVERSE_INLINE_OBSERVATIONS": "1"}):
+            client.move_command('{"id":"INC"}')
+            view = json.loads(self.output.getvalue().splitlines()[-1])
+            self.assertFalse(view["terminal"])
+            self.assertEqual(view["text"]["step_0001_unicode.txt"], "Text: 日本語, ქართული.\n")
+            self.assertNotIn("step_0001_data.bin", view["text"])
+            self.assertNotIn("\x00", self.output.getvalue())
+            self.assertEqual((client.OBSERVATIONS_DIR / "step_0001_data.bin").read_bytes(), bytes(range(256)))
+            large = self.workspace / "large.txt"
+            large.write_text("z" * 8192, encoding="utf-8")
+            client.print_artifact_paths([large], terminal=True)
+            self.assertEqual(json.loads(self.output.getvalue().splitlines()[-1]), {"terminal": True, "text": {}})
+            self.assertIn("large.txt", self.output.getvalue())
+            self.assertNotIn("z" * 100, self.output.getvalue())
+        self.assert_storage_readonly()
+
     def test_move_saves_actions_and_refuses_to_advance_after_terminal(self) -> None:
         client.start_command("game1")
         for _ in range(3):

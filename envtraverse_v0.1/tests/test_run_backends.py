@@ -57,6 +57,18 @@ class RunBackendTest(unittest.TestCase):
         self.assertEqual(config.accounts, [])
         self.assertIsInstance(rb.create_backend(config), rb.CodexAPIKeyBackend)
 
+    def test_godelclaw_routes_the_configured_model(self):
+        for model, key in [("kimi:k3.1-pro", "KIMI_API_KEY"), ("openai:demo", "OPENAI_API_KEY"),
+                           ("deepseek:demo", "DEEPSEEK_API_KEY"), ("claude-demo", "ANTHROPIC_API_KEY")]:
+            with self.subTest(model=model), patch.dict(os.environ, {key: "fixture"}, clear=True):
+                config = self.parse(backend=rb.GODELCLAW, agent="godelclaw", agent_parameters={"model": model})
+                backend = rb.create_backend(config)
+                backend.authorize()
+                self.assertEqual(backend.authentication_args("worker"), ["-e", key])
+        for model in ["kimi", "kimi:", "anthropic:foo", "claude-"]:
+            with self.subTest(model=model), self.assertRaisesRegex(RuntimeError, "model"):
+                self.parse(backend=rb.GODELCLAW, agent="godelclaw", agent_parameters={"model": model})
+
     def test_backend_rejects_unknown_and_nonstring_values(self):
         for value in (None, False, [], {}, "codex", ""):
             with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, "backend must be"):

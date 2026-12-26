@@ -27,6 +27,26 @@ BACKENDS = (rb.CODEX_CHATGPT, rb.CODEX_API_KEY)
 
 
 class AgentPreparationTest(unittest.TestCase):
+    def test_godelclaw_selects_the_loop_and_optional_bounds(self) -> None:
+        from src.agents.godelclaw.prepare_run import prepare_run as prepare
+
+        params = dict(model="kimi:fixture", reasoning_effort="high")
+        cases = [
+            ({}, []),
+            (dict(mode="iter", max_calls=4, timeout_seconds=90),
+             ["--mode", "iter", "--max-calls", "4", "--timeout", "90"]),
+        ]
+        for options, flags in cases:
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                run = prepare(root, "http://localhost:5000", "test", params | options)
+                self.assertEqual(run.command, ["test", "kimi:fixture", "high", "256000", *flags])
+                self.assertEqual(list((root / "task/workspace").iterdir()), [])
+        for bad in (dict(mode="typo"), dict(max_calls=True), dict(timeout_seconds=-1)):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as directory:
+                with self.assertRaises(RuntimeError):
+                    prepare(Path(directory), "http://localhost:5000", "test", params | bad)
+
     def test_wstop3_additional_prompt_text_from_run_config(self) -> None:
         agent_name = "agent_v1_08_wstop3"
         prompts = ROOT / "src/agents" / agent_name / "agent/prompts"

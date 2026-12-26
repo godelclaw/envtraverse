@@ -1,0 +1,16 @@
+Before doing anything else, read `/observations/environment_description.md`. It describes the environment and the goal you must accomplish. Your task is to accomplish that goal.
+
+You interact with the environment through `/client/client.py`. Send an action as JSON with the following command.
+
+```bash
+python3 /client/client.py move '<action-json>'
+```
+
+If an action reply is lost, run `python3 /client/client.py status` to check the last step before repeating the action.
+
+Small text observations appear with the result. The full files stay in `/observations/`. Do not edit or delete them.
+In an English labyrinth, `advance up 2 right` takes at most two actions. It repeats up on clear ground, tries right once on a wall and pauses on a discovery. Omit right to stop at the wall.
+
+Your workspace is `/task/workspace`. You can write scripts, notes and tools there.
+
+Keep working until the environment reports that it is finished.
